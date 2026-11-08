@@ -115,6 +115,10 @@ npx vitest run
 
 Release history is in [CHANGELOG.md](CHANGELOG.md).
 
+### Releasing
+
+BRAT reads the version from `manifest.json` at the repository root and downloads the files from the GitHub release with the same version. A release therefore changes five files: it sets the new version in `manifest.json` (root and `obsidian-plugin/`) and in `obsidian-plugin/package.json`, and it adds the new version to `versions.json` (root and `obsidian-plugin/`). After committing the bump, push a tag equal to the version without a `v` prefix, for example `git tag 1.2.4 && git push origin 1.2.4`. The workflow in `.github/workflows/release.yml` then builds `main.js` and publishes a release with `main.js`, `manifest.json` and `styles.css` attached, and it fails when the tag does not match the version in `obsidian-plugin/manifest.json`.
+
 ### Architecture
 
 ```
