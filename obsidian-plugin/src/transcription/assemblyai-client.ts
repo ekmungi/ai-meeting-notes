@@ -34,6 +34,11 @@ export type TokenProvider = () => Promise<string>;
  * SPEECH_MODELS later gets `format_turns` by default. The two mistakes are not
  * symmetric: a redundant parameter is ignored by the server, whereas a missing
  * one silently discards the entire transcript (ISS-018).
+ *
+ * The 3.7 realtime model also formats every turn by itself, yet it is left out
+ * of this set on purpose: AssemblyAI describes the parameter as having no
+ * effect there, so sending it is harmless, and it keeps the transcript safe
+ * should that description ever be wrong.
  */
 const MODELS_FORMATTING_UNCONDITIONALLY: ReadonlySet<SpeechModel> = new Set<SpeechModel>([
   "universal-3-5-pro",

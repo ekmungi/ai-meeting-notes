@@ -106,6 +106,19 @@ describe("buildStreamUrl", () => {
     }
   });
 
+  // The 3.7 realtime model marks every turn as formatted without being asked,
+  // and AssemblyAI describes format_turns as having no effect there. It is still
+  // sent: were that description wrong, leaving it out would save an empty
+  // transcript with no error, while a redundant parameter costs nothing.
+  it("requests formatted turns, speaker labels and keyterms on the 3.7 realtime model", () => {
+    const url = buildStreamUrl("tok123", 16000, "balanced", true, ["Alice"], "assemblyai-stt-3-7-realtime");
+    const q = new URLSearchParams(url.split("?")[1]);
+    expect(q.get("speech_model")).toBe("assemblyai-stt-3-7-realtime");
+    expect(q.get("format_turns")).toBe("true");
+    expect(q.get("speaker_labels")).toBe("true");
+    expect(q.get("keyterms_prompt")).toBe('["Alice"]');
+  });
+
   // The pro tier formats unconditionally and documents format_turns as
   // English/Multilingual only, so sending it there is out of contract.
   it("omits format_turns on the pro tier, which formats unconditionally", () => {
