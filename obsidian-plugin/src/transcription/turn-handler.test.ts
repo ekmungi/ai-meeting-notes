@@ -42,6 +42,24 @@ describe("TurnHandler", () => {
     expect(segments[1]).toMatchObject({ text: "Hello there everyone.", is_partial: false, speaker: null });
   });
 
+  // The 3.7 realtime models mark every Turn as formatted, partials included, so
+  // end_of_turn is the only thing that separates a preview from a saved final.
+  it("treats a formatted turn that has not ended as a partial", () => {
+    const { h, segments } = make();
+    h.handleTurn({ transcript: "My name is", turn_is_formatted: true, end_of_turn: false, turn_order: 0 });
+    expect(segments).toHaveLength(1);
+    expect(segments[0].is_partial).toBe(true);
+  });
+
+  // Background noise can make the 3.7 realtime model open a turn and close it
+  // with an empty final, which must not reach the transcript.
+  it("ignores a final with an empty transcript", () => {
+    const { h, segments } = make();
+    h.handleTurn({ transcript: "", turn_is_formatted: true, end_of_turn: true, turn_order: 0 });
+    h.flush();
+    expect(segments).toHaveLength(0);
+  });
+
   it("buffers fragments and merges them into the next substantive final", () => {
     const { h, segments } = make();
     h.handleTurn({ transcript: "Okay.", turn_is_formatted: true, end_of_turn: true, turn_order: 0 });

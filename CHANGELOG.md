@@ -5,6 +5,24 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.0] - 2026-12-24
+
+### Added
+
+- **AssemblyAI-STT-3.7 Realtime can be selected as the transcription model.**
+  AssemblyAI deprecated the three models the plugin offered on 2026-11-17 and
+  plans to retire them in February 2027, after which it uses a 3.7 model in
+  their place. The new model costs $0.30/hr, and speaker labels are a separate
+  add-on of $0.12/hr on it. The default model is unchanged, so nothing changes
+  for an existing install until the new model is chosen in settings.
+
+### Changed
+
+- The three older models are labelled as deprecated in the settings list, with
+  the month they retire.
+- The settings text and the README no longer say speaker labels are free on
+  every model, and they list the 3.7 Realtime prices.
+
 ## [1.2.4] - 2026-12-23
 
 ### Changed

@@ -78,10 +78,11 @@ export class MeetingNotesSettingTab extends PluginSettingTab {
     }
 
     // Model choice sets both price and accuracy. Diarization and keyterms work
-    // on every option, so the cheap tiers give up transcription quality only.
+    // on every option; the description warns about the retirement because the
+    // price changes then without the user touching this setting.
     new Setting(containerEl)
       .setName("Transcription model")
-      .setDesc("Higher tiers cost more per hour but transcribe more accurately. Speaker labels and key terms work on all of them.")
+      .setDesc("Sets accuracy and hourly cost. Speaker labels and key terms work on all of them. AssemblyAI retires the three deprecated models in February 2027 and will then use a 3.7 model in their place.")
       .addDropdown((dropdown) => {
         for (const [value, label] of Object.entries(SPEECH_MODELS)) dropdown.addOption(value, label);
         dropdown
@@ -229,7 +230,7 @@ export class MeetingNotesSettingTab extends PluginSettingTab {
 
     new Setting(containerEl)
       .setName("Speaker labels")
-      .setDesc("Show speaker labels in the transcript. On by default and free on every model. The first turn or two of a meeting can be misassigned, and speakers talking over each other collapse to one label.")
+      .setDesc("Show speaker labels in the transcript. On by default. On AssemblyAI-STT-3.7 Realtime they add $0.12 per hour to the cost. The first turn or two of a meeting can be misassigned, and speakers talking over each other collapse to one label.")
       .addToggle((toggle) =>
         toggle
           .setValue(this.plugin.settings.enableDiarization)

@@ -35,6 +35,11 @@ describe("migrateSettings", () => {
     expect(m.speechModel).toBe("universal-3-5-pro");
   });
 
+  it("keeps a saved choice of the 3.7 realtime model", () => {
+    const m = migrateSettings({ speechModel: "assemblyai-stt-3-7-realtime" });
+    expect(m.speechModel).toBe("assemblyai-stt-3-7-realtime");
+  });
+
   it("replaces the retired u3-rt-pro pin with the default model", () => {
     const m = migrateSettings({ speechModel: "u3-rt-pro" });
     expect(m.speechModel).toBe(DEFAULT_SETTINGS.speechModel);

@@ -9,14 +9,22 @@ export interface MeetingPreset {
 /**
  * Streaming speech models AssemblyAI currently accepts, mapped to the label
  * shown in settings. Diarization and keyterm prompting work on ALL of these,
- * so the choice trades transcription accuracy against price only (DEC-068).
+ * but the 3.7 realtime model bills speaker labels as a separate add-on, so
+ * its label carries both figures.
+ *
+ * AssemblyAI deprecated the three older models on 2026-11-17 and plans to
+ * retire them in February 2027, after which it routes their names to a 3.7
+ * model. They stay selectable until then because they still work and cost
+ * less; each label says so, so nobody is surprised when the price changes.
+ *
  * The retired "u3-rt-pro" alias is deliberately absent: it was withdrawn on
  * 2026-09-02 and silently redirected to the 3x-pricier universal-3-5-pro.
  */
 export const SPEECH_MODELS = {
-  "universal-streaming-english": "English - $0.15/hr (default)",
-  "universal-streaming-multilingual": "Multilingual - $0.15/hr (EN, ES, DE, FR, PT, IT)",
-  "universal-3-5-pro": "Universal-3.5 Pro - $0.45/hr (highest accuracy, 18 languages)",
+  "assemblyai-stt-3-7-realtime": "AssemblyAI-STT-3.7 Realtime - $0.30/hr, speaker labels +$0.12/hr (32 languages)",
+  "universal-streaming-english": "English - $0.15/hr (default; deprecated, retires Feb 2027)",
+  "universal-streaming-multilingual": "Multilingual - $0.15/hr (EN, ES, DE, FR, PT, IT; deprecated, retires Feb 2027)",
+  "universal-3-5-pro": "Universal-3.5 Pro - $0.45/hr (18 languages; deprecated, retires Feb 2027)",
 } as const;
 
 /** A speech model identifier accepted by the v3 streaming endpoint. */
