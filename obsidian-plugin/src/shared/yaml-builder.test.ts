@@ -11,10 +11,11 @@ import {
 const fixedDate = new Date("2026-04-15T14:30:00");
 
 describe("buildNotesYaml", () => {
-  it("emits type: [meeting] list (not string)", () => {
+  // A note has exactly one type, so it is a plain value. A one-entry list is
+  // invisible to a query that compares type with "meeting".
+  it("emits type as the plain value meeting", () => {
     const yaml = buildNotesYaml(fixedDate, "TR", ["Alice"]);
-    expect(yaml).toContain("type: [meeting]");
-    expect(yaml).not.toMatch(/^type:\s*"/m);
+    expect(yaml).toMatch(/^type: meeting$/m);
   });
 
   it("omits legacy tags: line", () => {
@@ -46,10 +47,35 @@ describe("buildNotesYaml", () => {
 });
 
 describe("buildTranscriptYaml", () => {
-  it("emits type: [meeting-transcript] list", () => {
+  it("emits type as the plain value transcript", () => {
     const yaml = buildTranscriptYaml(fixedDate, "NT");
-    expect(yaml).toContain("type: [meeting-transcript]");
-    expect(yaml).not.toContain("tags:");
+    expect(yaml).toMatch(/^type: transcript$/m);
+  });
+
+  // The type alone no longer says which kind of transcript this is (a video
+  // has one too), so the tag carries it.
+  it("tags the transcript as a meeting", () => {
+    const yaml = buildTranscriptYaml(fixedDate, "NT");
+    expect(yaml).toContain("\ntags:\n  - meeting\n");
+  });
+
+  it("keeps every property inside the frontmatter block", () => {
+    const yaml = buildTranscriptYaml(fixedDate, "NT");
+    expect(yaml).toBe(
+      [
+        "---",
+        "type: transcript",
+        "date: 2026-04-15",
+        'start-time: "14:30:00"',
+        'notes-file: "[[NT]]"',
+        "tags:",
+        "  - meeting",
+        "---",
+        "",
+        "## Transcript",
+        "",
+      ].join("\n"),
+    );
   });
 
   it("links back to notes file", () => {
@@ -78,6 +104,17 @@ describe("parseTemplateContent", () => {
     expect(body.startsWith("## Notes")).toBe(true);
     expect(customFields).not.toHaveProperty("type");
     expect(customFields.project).toBe('"X"');
+  });
+
+  it.each([
+    ["plain value", "type: meeting"],
+    ["inline list", "type: [meeting]"],
+    ["block list", "type:\n  - meeting"],
+  ])("drops a template's own type written as a %s", (_form, typeLine) => {
+    const raw = `---\n${typeLine}\nproject: "X"\n---\n## Notes\n`;
+    const { body, customFields } = parseTemplateContent(raw, PLUGIN_YAML_KEYS);
+    expect(customFields).toEqual({ project: '"X"' });
+    expect(body).toBe("## Notes\n");
   });
 });
 

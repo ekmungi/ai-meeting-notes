@@ -4,16 +4,19 @@ import { formatIsoDate, formatIsoTime } from "./format-utils";
 
 /**
  * Build YAML frontmatter for a transcript file.
- * The `type: [meeting-transcript]` list distinguishes transcript files from
- * notes files for Dataview-style queries.
+ * `type` is a plain value, because a file has exactly one type. The `meeting`
+ * tag says which kind of transcript it is; a video's transcript has the same
+ * type.
  */
 export function buildTranscriptYaml(startTime: Date, notesBaseName: string): string {
   return [
     "---",
-    "type: [meeting-transcript]",
+    "type: transcript",
     `date: ${formatIsoDate(startTime)}`,
     `start-time: "${formatIsoTime(startTime)}"`,
     `notes-file: "[[${notesBaseName}]]"`,
+    "tags:",
+    "  - meeting",
     "---",
     "",
     "## Transcript",
@@ -38,7 +41,7 @@ export function buildNotesYaml(
 ): string {
   const lines = [
     "---",
-    "type: [meeting]",
+    "type: meeting",
     `date: ${formatIsoDate(startTime)}`,
     `start-time: "${formatIsoTime(startTime)}"`,
     ...(transcriptBaseName ? [`transcript-file: "[[${transcriptBaseName}]]"`] : []),

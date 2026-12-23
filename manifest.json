@@ -1,7 +1,7 @@
 {
   "id": "ai-meeting-notes",
   "name": "AI Meeting Notes",
-  "version": "1.2.3",
+  "version": "1.2.4",
   "minAppVersion": "1.4.4",
   "description": "Real-time meeting transcription. Captures microphone and system audio inside Obsidian and streams to AssemblyAI for live transcripts.",
   "author": "ekmungi",

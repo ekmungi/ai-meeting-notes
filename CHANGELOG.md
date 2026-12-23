@@ -5,6 +5,17 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.4] - 2026-12-23
+
+### Changed
+
+- **The `type` property is now a plain value.** New notes carry `type: meeting`
+  instead of `type: [meeting]`. New transcripts carry `type: transcript` and the
+  tag `meeting` instead of `type: [meeting-transcript]`. Existing files are not
+  changed and keep working. A search or query that looks for
+  `meeting-transcript` has to look for the type `transcript` with the tag
+  `meeting` to find new transcripts.
+
 ## [1.2.3] - 2026-08-28
 
 ### Fixed
