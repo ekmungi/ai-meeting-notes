@@ -5,6 +5,18 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- **The path suggestions in the settings show the note you are typing.** A
+  suggestion whose own name contains the typed text now comes before one that
+  matches only through a folder name, and a name that starts with the typed
+  text comes first. Obsidian shows the first hundred suggestions only, so in a
+  large vault a note such as a meeting template could be pushed out of sight
+  by every note below a folder with a similar name. This covers the folder,
+  template and stakeholder template fields.
+
 ## [1.5.1] - 2026-12-24
 
 ### Fixed

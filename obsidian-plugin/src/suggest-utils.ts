@@ -4,6 +4,7 @@
  */
 
 import { AbstractInputSuggest, App, TFile, TFolder } from "obsidian";
+import { rankPathMatches } from "./shared/suggest-rank";
 
 /**
  * Autocomplete suggest for vault folders.
@@ -22,13 +23,11 @@ export class FolderSuggest extends AbstractInputSuggest<TFolder> {
     this.onSelectCallback = onSelect;
   }
 
-  /** Return folders whose path contains the query string (case-insensitive). */
+  /** Return folders whose path contains the query string, a match in the folder's own name first. */
   getSuggestions(query: string): TFolder[] {
-    const lower = query.toLowerCase();
-    return this.app.vault.getAllLoadedFiles()
-      .filter((f): f is TFolder => f instanceof TFolder && f.path !== "/")
-      .filter((f) => f.path.toLowerCase().includes(lower))
-      .sort((a, b) => a.path.localeCompare(b.path));
+    const folders = this.app.vault.getAllLoadedFiles()
+      .filter((f): f is TFolder => f instanceof TFolder && f.path !== "/");
+    return rankPathMatches(folders, query);
   }
 
   /** Render a single folder suggestion row. */
@@ -56,14 +55,13 @@ export class FileOrFolderSuggest extends AbstractInputSuggest<TFile | TFolder> {
     this.onSelectCallback = onSelect;
   }
 
+  /** Return folders and markdown files whose path contains the query string, a match in the item's own name first. */
   getSuggestions(query: string): (TFile | TFolder)[] {
-    const lower = query.toLowerCase();
-    const all = this.app.vault.getAllLoadedFiles();
-    const folders = all
-      .filter((f): f is TFolder => f instanceof TFolder && f.path !== "/" && f.path.toLowerCase().includes(lower));
-    const files = all
-      .filter((f): f is TFile => f instanceof TFile && f.extension === "md" && f.path.toLowerCase().includes(lower));
-    return [...folders, ...files].sort((a, b) => a.path.localeCompare(b.path));
+    const candidates = this.app.vault.getAllLoadedFiles().filter(
+      (f): f is TFile | TFolder =>
+        (f instanceof TFolder && f.path !== "/") || (f instanceof TFile && f.extension === "md"),
+    );
+    return rankPathMatches(candidates, query);
   }
 
   renderSuggestion(item: TFile | TFolder, el: HTMLElement): void {
@@ -99,12 +97,9 @@ export class FileSuggest extends AbstractInputSuggest<TFile> {
     this.onSelectCallback = onSelect;
   }
 
-  /** Return markdown files whose path contains the query string (case-insensitive). */
+  /** Return markdown files whose path contains the query string, a match in the file's own name first. */
   getSuggestions(query: string): TFile[] {
-    const lower = query.toLowerCase();
-    return this.app.vault.getMarkdownFiles()
-      .filter((f) => f.path.toLowerCase().includes(lower))
-      .sort((a, b) => a.path.localeCompare(b.path));
+    return rankPathMatches(this.app.vault.getMarkdownFiles(), query);
   }
 
   /** Render a single file suggestion row. */
