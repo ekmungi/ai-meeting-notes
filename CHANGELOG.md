@@ -5,6 +5,17 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- **A recording in which a preset is saved is named after the preset.** Its
+  note used to keep the meeting type in its name, while every later recording
+  started from that preset carried the preset's name.
+- **The "Meeting templates folder" setting suggests template notes as well as
+  folders.** The setting has always accepted a single template note, but its
+  suggestions listed only folders, so a template could not be found there.
+
 ## [1.5.0] - 2026-12-24
 
 ### Added

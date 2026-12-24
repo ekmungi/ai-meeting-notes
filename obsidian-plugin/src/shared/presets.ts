@@ -57,6 +57,20 @@ export function addPreset(presets: readonly MeetingPreset[], candidate: MeetingP
 }
 
 /**
+ * Choose the name a meeting note is filed under at the end of the start
+ * dialogs. A recording started from a preset is named after the preset, so
+ * the recording in which that preset is created takes the same name;
+ * otherwise the first meeting of a series would be filed under its type and
+ * every later one under the preset.
+ * @param meetingType - Meeting type chosen in the first dialog.
+ * @param presetName - Name typed under "Save as preset"; "" when none.
+ * @returns The preset name when one was typed, otherwise the meeting type.
+ */
+export function noteNameFor(meetingType: string, presetName: string): string {
+  return presetName.trim() || meetingType;
+}
+
+/**
  * Decide which template a preset saved from the start dialogs stores.
  * A preset with an empty template follows the general template setting, also
  * after that setting changes, so the path is stored only when it differs.
