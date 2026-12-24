@@ -5,6 +5,35 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.5.0] - 2026-12-24
+
+### Added
+
+- **Pause and resume from the floating panel.** The always-on-top panel has a
+  third button that pauses a running recording and resumes a paused one. It
+  follows a pause or resume made elsewhere, such as from the command palette,
+  and turns amber while the recording is paused.
+- **A new person can be added from the participants picker.** Typing a name
+  that has no note yet adds a row `+ Add "<name>" as a new stakeholder`.
+  Choosing it, or pressing Enter when it is the only row, creates the note in
+  the contacts folder and selects the person. A new "Stakeholder template"
+  setting names a note to copy: `{{name}}` and `{{title}}` become the name,
+  `{{date}}` becomes today's date, and a `name` property is filled in when the
+  template has one. Without a template the new note is empty.
+
+### Changed
+
+- The "Templates folder" setting is now labelled "Meeting templates folder".
+  The stored setting is unchanged.
+
+### Fixed
+
+- **A saved microphone that is not connected no longer blocks the recording.**
+  The recording starts on the system default microphone with a notice that
+  names the missing device, and the saved choice is kept. The settings show a
+  saved microphone that is absent as "(not connected)" where the field used to
+  look empty.
+
 ## [1.4.0] - 2026-12-24
 
 ### Added

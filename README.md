@@ -6,16 +6,16 @@ An Obsidian plugin that transcribes meetings in real time using AssemblyAI. Audi
 
 - **Live transcription** — streamed directly from the plugin to AssemblyAI; no intermediate server
 - **Dual audio capture** — microphone (selectable input device) plus optional system loopback to pick up remote participants; falls back to mic-only with a warning if loopback is unavailable
-- **Device auto-recovery** — detects when a Bluetooth device drops and reconnects without restarting the session; right-click the status bar mic icon during recording for a quick device picker
+- **Device auto-recovery** — detects when a Bluetooth device drops and reconnects without restarting the session; right-click the status bar mic icon during recording for a quick device picker. If the saved microphone is not connected when a recording starts, the system default is used and a notice says so
 - **Two-file system** — a notes file (your template, YAML frontmatter, action items) and a separate transcript file with a bidirectional link between them
 - **Meeting types and presets** — define meeting types; presets combine a type, template, and participant list for one-click setup, and can be saved from the dialogs at the start of a recording
 - **Folder-based templates** — pick a template from a configured vault folder; templates support `{{meeting_type}}`, `{{date}}`, `{{transcript_embed}}`, and `{{participants}}` variables; subfolders are shown in a picker modal
-- **Participants multi-select** — select participants from a contacts/stakeholders folder (one `.md` file per person); selected names appear in the notes YAML and in `{{participants}}`
+- **Participants multi-select** — select participants from a contacts/stakeholders folder (one `.md` file per person); selected names appear in the notes YAML and in `{{participants}}`; a person without a note can be added from the picker, from an optional stakeholder template
 - **Speaker labels** — labels speakers A/B/C on turn change; on by default. On AssemblyAI-STT-3.7 Realtime they are billed as an add-on of $0.12/hr. AssemblyAI refines its speaker assignments at the end of a session, and the transcript is rewritten with the corrected labels
 - **Silence detection** — auto-calibrating RMS energy monitor; status bar warning after a configurable threshold, an actionable notice with Extend/Dismiss/Stop buttons at 100 s, auto-stop at 120 s
 - **WAV recording** — optionally saves a local WAV file alongside the transcript as a safety net; referenced in the notes frontmatter
 - **Pause and resume** — pause mid-meeting without ending the session
-- **Floating recording indicator** — always-on-top mini window when Obsidian loses focus; configurable position
+- **Floating recording indicator** — always-on-top mini window when Obsidian loses focus, with buttons to pause or resume, stop, and return to Obsidian; configurable position
 - **Merge on stop** — optionally replaces the transcript embed in the notes file with the full transcript text and moves the transcript file to trash
 - **Encrypted API key** — stored via Electron `safeStorage`; never written to disk in plaintext
 
@@ -76,7 +76,7 @@ Paste your key in the **AssemblyAI API Key** field. It is stored encrypted on yo
 |---|---|
 | Notes folder | Vault folder where meeting notes files are created |
 | Transcript folder | Separate folder for transcript files; defaults to the notes folder if left empty |
-| Microphone | Input device for recording; dropdown lists available devices |
+| Microphone | Input device for recording; dropdown lists available devices. A saved device that is not connected is shown as "(not connected)", and a recording then uses the system default microphone |
 | Capture system audio | Enable loopback capture of remote participants (Windows only) |
 | Silence timer | Seconds of silence before a status-bar warning; set to 0 to disable |
 | Record WAV | Save a local WAV file alongside the transcript |
@@ -85,14 +85,15 @@ Paste your key in the **AssemblyAI API Key** field. It is stored encrypted on yo
 | Endpointing | Controls how aggressively pauses split sentences (conservative / balanced / aggressive) |
 | Merge transcript on stop | Replace the transcript embed with full text and trash the transcript file when recording ends |
 | Contacts folder | Vault folder of `.md` files (one per person) used for the participants picker |
-| Templates folder | Vault folder of meeting template files |
+| Stakeholder template | Optional note copied when a new person is added from the participants picker. `{{name}}` and `{{title}}` become the name, `{{date}}` becomes today's date, and a `name` property is filled in if the template has one. Left empty, the new note is empty |
+| Meeting templates folder | Vault folder of meeting template files |
 | Meeting types / Presets | Configure types and one-click presets (type + template + participants) in the settings tab |
 
 ## Usage
 
 1. **Start** — click the microphone icon in the ribbon or run **AI Meeting Notes: Start recording** from the command palette.
 2. **Meeting type** — a modal appears prompting you to select a meeting type (or add a new one). If a preset matches, select it for instant setup including participants and template.
-3. **Participants** (optional) — if a contacts folder is configured and the chosen type has no preset, a participants picker appears next.
+3. **Participants** (optional) — if a contacts folder is configured and the chosen type has no preset, a participants picker appears next. Typing a name that has no note yet adds a row to create that person's note and select it.
 4. **Template** (optional) — if a templates folder is configured, a picker lets you choose a template.
 5. **Description and preset** (optional) — the last dialog takes a short description that is added to the file name. If you chose a meeting type, it also offers **Save as preset**: type a name to save the type, template and participants as a preset for next time. A name that is already used is refused, and leaving the field blank saves nothing.
 6. **Recording** — a red dot appears in the status bar. The transcript streams live into the transcript file. Right-click the status bar icon to switch the microphone device mid-session.
