@@ -113,6 +113,14 @@ export default class AIMeetingNotesPlugin extends Plugin {
           this.transcriptView.navigateToNote();
         }
       },
+      // Same guards as the pause and resume commands: a click that arrives
+      // after the state has moved on does nothing.
+      onPause: () => {
+        if (this.state === "recording") this.pauseRecording();
+      },
+      onResume: () => {
+        if (this.state === "paused") this.resumeRecording();
+      },
     });
 
     this.addCommand({
@@ -671,6 +679,9 @@ export default class AIMeetingNotesPlugin extends Plugin {
 
     // Activate floating indicator when recording, deactivate otherwise
     if (state === "recording" || state === "paused") {
+      // Every pause and resume passes through here, whichever control made it,
+      // so this is where the panel's pause/resume button is kept in step.
+      this.floatingIndicator?.setRecordingState(state);
       this.floatingIndicator?.activate(this.settings.floatingIndicatorPosition);
     } else {
       this.floatingIndicator?.deactivate();
