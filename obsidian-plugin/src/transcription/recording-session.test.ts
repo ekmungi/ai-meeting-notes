@@ -144,4 +144,38 @@ describe("RecordingSession", () => {
     await new Promise((r) => setTimeout(r, 120));
     expect(client.stop.mock.calls.length).toBe(callsAfterStop);   // timer did not fire late
   });
+
+  // A saved Bluetooth headset is often absent. The computer still has a
+  // working microphone, so the meeting must not go unrecorded.
+  it("falls back to the system default microphone when the saved one is not connected", async () => {
+    const { deps } = makeDeps();
+    deps.acquireMic.mockImplementation((id: string) =>
+      id === "default" ? Promise.resolve({} as MediaStream) : Promise.reject(new Error("device missing")));
+    const warnings: string[] = [];
+    const s = new RecordingSession(
+      { ...baseOpts, micDeviceId: "saved-id", micDeviceLabel: "Bluetooth Headset", onWarning: (w: string) => warnings.push(w) },
+      deps,
+    );
+    await s.start();
+    expect(s.state).toBe("recording");
+    expect(deps.acquireMic.mock.calls.map((c: unknown[]) => c[0])).toEqual(["saved-id", "default"]);
+    expect(warnings.some((w) => w.includes("Bluetooth Headset") && w.includes("system default"))).toBe(true);
+  });
+
+  it("reports the saved microphone's error when the system default fails too", async () => {
+    const { deps } = makeDeps();
+    deps.acquireMic.mockImplementation((id: string) =>
+      Promise.reject(new Error(id === "default" ? "default failed" : "saved failed")));
+    const s = new RecordingSession({ ...baseOpts, micDeviceId: "saved-id" }, deps);
+    await expect(s.start()).rejects.toThrow("saved failed");
+    expect(s.state).toBe("idle");
+  });
+
+  it("does not retry when the system default microphone itself fails", async () => {
+    const { deps } = makeDeps();
+    deps.acquireMic.mockRejectedValue(new Error("NotFoundError"));
+    const s = new RecordingSession(baseOpts, deps);
+    await expect(s.start()).rejects.toThrow();
+    expect(deps.acquireMic).toHaveBeenCalledTimes(1);
+  });
 });

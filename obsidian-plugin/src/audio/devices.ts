@@ -18,6 +18,28 @@ export function chooseDevice(pref: DevicePreference | null, devices: InputDevice
   return "default";
 }
 
+/** One entry of the microphone list in the settings. */
+export interface MicOption { value: string; label: string; }
+
+/**
+ * Build the microphone list for the settings: the system default, the
+ * connected devices, and the saved device when it is not connected.
+ * The last entry keeps the field from looking empty, which hid the reason a
+ * recording could not start on a missing Bluetooth headset.
+ * @param devices - Input devices connected right now.
+ * @param saved - The device saved in the settings ("default" when none).
+ * @returns The entries to show, in display order.
+ */
+export function micOptions(devices: InputDevice[], saved: DevicePreference): MicOption[] {
+  const connected = devices
+    .filter((d) => d.deviceId !== "default")
+    .map((d) => ({ value: d.deviceId, label: d.label || d.deviceId.slice(0, 8) }));
+  const options = [{ value: "default", label: "System default" }, ...connected];
+  const savedIsListed = saved.id === "default" || connected.some((o) => o.value === saved.id);
+  if (savedIsListed) return options;
+  return [...options, { value: saved.id, label: `${saved.label || "Saved microphone"} (not connected)` }];
+}
+
 /** List audio input devices (labels require one prior getUserMedia grant). */
 export async function listInputDevices(): Promise<InputDevice[]> {
   const all = await navigator.mediaDevices.enumerateDevices();
