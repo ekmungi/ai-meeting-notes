@@ -5,6 +5,18 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.0] - 2026-12-24
+
+### Added
+
+- **A preset can be saved from the dialogs at the start of a recording.** After
+  a meeting type and participants are chosen, the last dialog offers an optional
+  "Save as preset" name. Filling it in saves the type, the template and the
+  participants as a preset, which the first dialog lists at the next recording.
+  A name already in use is refused, so no preset is overwritten. A preset stores
+  a template only when it differs from the general template setting, so a preset
+  saved while the general template was in use keeps following that setting.
+
 ## [1.3.0] - 2026-12-24
 
 ### Added

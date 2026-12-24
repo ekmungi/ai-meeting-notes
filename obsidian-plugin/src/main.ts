@@ -23,6 +23,8 @@ import { MeetingTypeModal } from "./meeting-type-modal";
 import { ParticipantsModal } from "./participants-modal";
 import { TemplatePickerModal } from "./template-picker-modal";
 import { MeetingDescriptionModal } from "./meeting-description-modal";
+import type { MeetingDescriptionResult } from "./meeting-description-modal";
+import { addPreset, templateForPreset } from "./shared/presets";
 import { TranscriptView } from "./transcript-view";
 import type { MeetingNotesSettings } from "./types";
 import { DEFAULT_SETTINGS } from "./types";
@@ -400,11 +402,13 @@ export default class AIMeetingNotesPlugin extends Plugin {
           const { preset } = result;
           this.transcriptView.setTemplateOverride(preset.templatePath || null);
           this.transcriptView.setParticipants(preset.participants);
-          this._showDescriptionModal(async (desc) => {
+          // No preset names are passed: a recording started from a preset has
+          // nothing new to save, so the "Save as preset" field stays hidden.
+          this._showDescriptionModal(async ({ description }) => {
             // This chain is fire-and-forget, so an unhandled rejection here
             // would vanish and the note would silently lose its attendees.
             try {
-              this.transcriptView?.setDescription(desc);
+              this.transcriptView?.setDescription(description);
               await this.transcriptView?.rebuildNotesContent(preset.name);
               await this.transcriptView?.renameForType(preset.name);
             } catch (err) {
@@ -431,15 +435,20 @@ export default class AIMeetingNotesPlugin extends Plugin {
           this.transcriptView?.setTemplateOverride(templatePath);
           this._showParticipantsModal((participants) => {
             this.transcriptView?.setParticipants(participants);
-            this._showDescriptionModal(async (desc) => {
+            this._showDescriptionModal(async ({ description, presetName }) => {
               try {
-                this.transcriptView?.setDescription(desc);
+                this.transcriptView?.setDescription(description);
                 await this.transcriptView?.rebuildNotesContent(selectedType);
                 await this.transcriptView?.renameForType(selectedType);
               } catch (err) {
                 new Notice(`Meeting Notes: could not finish setting up the note - ${err instanceof Error ? err.message : String(err)}`, 8000);
               }
-            });
+              // Saved after the note is set up and independently of it: a
+              // failed rename must not lose the preset, and the reverse.
+              if (presetName) {
+                await this._savePresetFromDialogs(presetName, selectedType, templatePath, participants);
+              }
+            }, this.settings.meetingPresets.map((p) => p.name));
           });
         });
       },
@@ -502,8 +511,56 @@ export default class AIMeetingNotesPlugin extends Plugin {
   }
 
   /** Open the description modal; calls done("") on skip/close. */
-  private _showDescriptionModal(done: (description: string) => void): void {
-    new MeetingDescriptionModal(this.app, done).open();
+  private _showDescriptionModal(
+    done: (result: MeetingDescriptionResult) => void,
+    presetNames: readonly string[] | null = null,
+  ): void {
+    new MeetingDescriptionModal(this.app, done, presetNames).open();
+  }
+
+  /**
+   * Save the choices made in the start dialogs as a preset and confirm it
+   * with a notice. Never throws: the recording in progress must not be
+   * disturbed by a preset that could not be saved.
+   * @param name - Preset name typed in the last dialog.
+   * @param meetingType - Meeting type chosen in the first dialog.
+   * @param noteTemplate - Template used for this note; null when none.
+   * @param participants - Participants selected in the second dialog.
+   */
+  private async _savePresetFromDialogs(
+    name: string,
+    meetingType: string,
+    noteTemplate: string | null,
+    participants: string[],
+  ): Promise<void> {
+    const result = addPreset(this.settings.meetingPresets, {
+      name,
+      meetingType,
+      templatePath: templateForPreset(noteTemplate, this.settings.meetingTemplatePath),
+      participants,
+    });
+    if (!result.ok) {
+      // The dialog already refuses a used name; this covers a preset added
+      // in the settings while the dialog was open.
+      const why = result.reason === "name-taken" ? "a preset with this name already exists" : "the name is empty";
+      new Notice(`Meeting Notes: preset "${name}" was not saved - ${why}.`, 8000);
+      return;
+    }
+    const added = result.presets[result.presets.length - 1];
+    try {
+      this.settings = { ...this.settings, meetingPresets: result.presets };
+      await this.saveSettings();
+      new Notice(`Preset saved: ${added.name}`);
+    } catch (err) {
+      // Take the preset out again, so the notice below stays true: otherwise
+      // it would still be listed, and a retry would be refused as a duplicate.
+      // Only this preset is removed, so other settings changed meanwhile stay.
+      this.settings = {
+        ...this.settings,
+        meetingPresets: this.settings.meetingPresets.filter((p) => p !== added),
+      };
+      new Notice(`Meeting Notes: could not save preset "${name}" - ${err instanceof Error ? err.message : String(err)}`, 8000);
+    }
   }
 
   // --- Silence alerts ---
