@@ -7,7 +7,7 @@ import { App, Notice, PluginSettingTab, Setting, TFile, TFolder } from "obsidian
 import type AIMeetingNotesPlugin from "./main";
 import { isEncryptionAvailable } from "./crypto";
 import { setDeviceApiKey } from "./device-secret";
-import { FileSuggest, FolderSuggest } from "./suggest-utils";
+import { FileOrFolderSuggest, FileSuggest, FolderSuggest } from "./suggest-utils";
 import { ParticipantsModal } from "./participants-modal";
 import { TemplatePickerModal } from "./template-picker-modal";
 import { SPEECH_MODELS } from "./shared/types";
@@ -341,7 +341,7 @@ export class MeetingNotesSettingTab extends PluginSettingTab {
 
     new Setting(containerEl)
       .setName("Meeting templates folder")
-      .setDesc("Vault folder containing meeting templates. Templates support {{meeting_type}}, {{date}}, {{transcript_embed}}, {{participants}} variables.")
+      .setDesc("Vault folder containing meeting templates, or one template note used for every meeting. Templates support {{meeting_type}}, {{date}}, {{transcript_embed}}, {{participants}} variables.")
       .addText((text) => {
         text
           .setPlaceholder("Templates/Meetings")
@@ -350,7 +350,9 @@ export class MeetingNotesSettingTab extends PluginSettingTab {
             this.plugin.settings = { ...this.plugin.settings, meetingTemplatePath: value };
             await this.plugin.saveSettings();
           });
-        new FolderSuggest(this.app, text.inputEl, async (path) => {
+        // Both are accepted as a value, so both are suggested: a folder
+        // offers a choice per meeting, a single note is used for every one.
+        new FileOrFolderSuggest(this.app, text.inputEl, async (path) => {
           this.plugin.settings = { ...this.plugin.settings, meetingTemplatePath: path };
           await this.plugin.saveSettings();
         });

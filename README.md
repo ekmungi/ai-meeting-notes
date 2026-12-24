@@ -86,7 +86,7 @@ Paste your key in the **AssemblyAI API Key** field. It is stored encrypted on yo
 | Merge transcript on stop | Replace the transcript embed with full text and trash the transcript file when recording ends |
 | Contacts folder | Vault folder of `.md` files (one per person) used for the participants picker |
 | Stakeholder template | Optional note copied when a new person is added from the participants picker. `{{name}}` and `{{title}}` become the name, `{{date}}` becomes today's date, and a `name` property is filled in if the template has one. Left empty, the new note is empty |
-| Meeting templates folder | Vault folder of meeting template files |
+| Meeting templates folder | Vault folder of meeting template files, or one template note used for every meeting |
 | Meeting types / Presets | Configure types and one-click presets (type + template + participants) in the settings tab |
 
 ## Usage
@@ -95,7 +95,7 @@ Paste your key in the **AssemblyAI API Key** field. It is stored encrypted on yo
 2. **Meeting type** — a modal appears prompting you to select a meeting type (or add a new one). If a preset matches, select it for instant setup including participants and template.
 3. **Participants** (optional) — if a contacts folder is configured and the chosen type has no preset, a participants picker appears next. Typing a name that has no note yet adds a row to create that person's note and select it.
 4. **Template** (optional) — if a templates folder is configured, a picker lets you choose a template.
-5. **Description and preset** (optional) — the last dialog takes a short description that is added to the file name. If you chose a meeting type, it also offers **Save as preset**: type a name to save the type, template and participants as a preset for next time. A name that is already used is refused, and leaving the field blank saves nothing.
+5. **Description and preset** (optional) — the last dialog takes a short description that is added to the file name. If you chose a meeting type, it also offers **Save as preset**: type a name to save the type, template and participants as a preset for next time. The note of this recording is then named after the preset, like every later recording started from it. A name that is already used is refused, and leaving the field blank saves nothing.
 6. **Recording** — a red dot appears in the status bar. The transcript streams live into the transcript file. Right-click the status bar icon to switch the microphone device mid-session.
 7. **Pause / resume** — use the command palette (**Pause recording** / **Resume recording**) or the floating indicator button.
 8. **Stop** — click the ribbon icon again or run **Stop recording**. If merge-on-stop is enabled, the transcript body replaces the embed in the notes file and the transcript file is moved to trash.

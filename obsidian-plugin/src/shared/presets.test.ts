@@ -2,7 +2,7 @@
 // Guards the rules for saving a preset from the start dialogs: when a name is
 // accepted, what is stored, and that the saved list is never changed in place.
 import { describe, expect, it } from "vitest";
-import { addPreset, checkPresetName, templateForPreset } from "./presets";
+import { addPreset, checkPresetName, noteNameFor, templateForPreset } from "./presets";
 import type { MeetingPreset } from "./types";
 
 /** One existing preset, as the settings would hold it. */
@@ -99,5 +99,26 @@ describe("templateForPreset", () => {
 
   it("stores the template when it differs from the general setting", () => {
     expect(templateForPreset("Templates/One to One.md", "Templates")).toBe("Templates/One to One.md");
+  });
+});
+
+describe("noteNameFor", () => {
+  it("names the note after the meeting type when no preset is being saved", () => {
+    expect(noteNameFor("One to One", "")).toBe("One to One");
+  });
+
+  // A recording started from a preset is named after the preset. The recording
+  // in which that preset is created must get the same name, or the first
+  // meeting of a series is filed under a different name than the rest.
+  it("names the note after the preset when one is being saved", () => {
+    expect(noteNameFor("One to One", "Weekly sync with Ada")).toBe("Weekly sync with Ada");
+  });
+
+  it("ignores a preset name made of spaces only", () => {
+    expect(noteNameFor("One to One", "   ")).toBe("One to One");
+  });
+
+  it("uses the preset name without surrounding spaces", () => {
+    expect(noteNameFor("One to One", "  Retro ")).toBe("Retro");
   });
 });

@@ -24,7 +24,7 @@ import { ParticipantsModal } from "./participants-modal";
 import { TemplatePickerModal } from "./template-picker-modal";
 import { MeetingDescriptionModal } from "./meeting-description-modal";
 import type { MeetingDescriptionResult } from "./meeting-description-modal";
-import { addPreset, templateForPreset } from "./shared/presets";
+import { addPreset, noteNameFor, templateForPreset } from "./shared/presets";
 import { TranscriptView } from "./transcript-view";
 import type { MeetingNotesSettings } from "./types";
 import { DEFAULT_SETTINGS } from "./types";
@@ -446,10 +446,13 @@ export default class AIMeetingNotesPlugin extends Plugin {
           this._showParticipantsModal((participants) => {
             this.transcriptView?.setParticipants(participants);
             this._showDescriptionModal(async ({ description, presetName }) => {
+              // A preset being saved names this note too, as it will name
+              // every later recording started from it.
+              const noteName = noteNameFor(selectedType, presetName);
               try {
                 this.transcriptView?.setDescription(description);
-                await this.transcriptView?.rebuildNotesContent(selectedType);
-                await this.transcriptView?.renameForType(selectedType);
+                await this.transcriptView?.rebuildNotesContent(noteName);
+                await this.transcriptView?.renameForType(noteName);
               } catch (err) {
                 new Notice(`Meeting Notes: could not finish setting up the note - ${err instanceof Error ? err.message : String(err)}`, 8000);
               }
