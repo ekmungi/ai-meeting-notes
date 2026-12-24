@@ -113,7 +113,7 @@ cd obsidian-plugin
 npx vitest run
 ```
 
-108 tests covering the audio pipeline, silence monitor, WAV writer, YAML builder, AssemblyAI client, turn handler, transcript rendering, modal dismissal, recording session, and settings migration.
+220 tests covering the audio pipeline, silence monitor, WAV writer, YAML builder, AssemblyAI client, turn handler, transcript rendering, modal dismissal, recording session, settings migration, presets, stakeholder notes, and the order of settings suggestions.
 
 Release history is in [CHANGELOG.md](CHANGELOG.md).
 
