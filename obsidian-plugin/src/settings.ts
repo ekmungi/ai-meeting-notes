@@ -123,8 +123,10 @@ export class MeetingNotesSettingTab extends PluginSettingTab {
     micSetting.addDropdown((dd) => {
       const saved = { id: this.plugin.settings.micDeviceId, label: this.plugin.settings.micDeviceLabel };
       // Fill the list at once with what is known without the device list, so
-      // a saved microphone is shown even before, or without, enumeration.
-      for (const o of micOptions([], saved)) dd.addOption(o.value, o.label);
+      // a saved microphone is shown even before, or without, enumeration. Its
+      // plain name is used here: only the device list can say it is missing.
+      dd.addOption("default", "System default");
+      if (saved.id !== "default") dd.addOption(saved.id, saved.label || "Saved microphone");
       dd.setValue(saved.id);
       void listInputDevices()
         .then((devices) => {
@@ -654,12 +656,15 @@ export class MeetingNotesSettingTab extends PluginSettingTab {
           });
         }
 
-        const stakeholderFolder = this.plugin.settings.stakeholdersFolder;
         new Setting(bodyEl)
           .setName("Participants")
           .setDesc(preset.participants.length > 0 ? `${preset.participants.length} selected` : "None selected")
           .addButton((btn) => {
             btn.setButtonText("Select...").onClick(() => {
+              // Read at click time: the folder may have been changed above
+              // since this list was drawn, and a new person is created in
+              // the current folder.
+              const stakeholderFolder = this.plugin.settings.stakeholdersFolder;
               if (!stakeholderFolder) {
                 new Notice("Configure a contacts folder in Meeting Types first.");
                 return;

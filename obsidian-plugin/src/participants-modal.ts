@@ -261,7 +261,12 @@ export class ParticipantsModal extends Modal {
 
     const okBtn = row.createEl("button", { text: "OK", cls: "mod-cta" });
     okBtn.type = "button";
-    okBtn.addEventListener("click", () => this._finish(Array.from(this.selected)));
+    okBtn.addEventListener("click", () => {
+      // A person being created is not in the selection yet; closing now
+      // would drop them, so OK waits for the create to end.
+      if (this.adding) return;
+      this._finish(Array.from(this.selected));
+    });
   }
 
   /**

@@ -10,13 +10,19 @@ import { sanitizeSegment } from "./format-utils";
  * Reuses the plugin's filename sanitizer, so a stakeholder note follows the
  * same rule as a meeting note, then collapses whitespace runs because a
  * doubled space is nearly always a typing slip and would create a second
- * note beside an existing one.
+ * note beside an existing one. "#", "^", "[" and "]" are legal in a file
+ * name but break the [[link]] the meeting note writes for a participant, and
+ * a leading dot gives a file Obsidian hides, so both are dropped as well.
  *
  * @param query Text typed in the search box.
  * @returns The base name without ".md"; "" when nothing usable remains.
  */
 export function stakeholderFileName(query: string): string {
-  return sanitizeSegment(query).replace(/\s+/g, " ").trim();
+  return sanitizeSegment(query.replace(/[#^[\]]/g, " "))
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/^\.+/, "")
+    .trim();
 }
 
 /**
@@ -52,12 +58,11 @@ export function shouldOfferAdd(query: string, basenames: readonly string[]): boo
  */
 export function buildStakeholderContent(templateText: string | null, name: string, date: string): string {
   if (templateText === null) return "";
-  // split/join, not String.replace: a name such as "A $& B" would otherwise be
-  // read as a replacement pattern.
-  const filled = templateText
-    .split("{{name}}").join(name)
-    .split("{{title}}").join(name)
-    .split("{{date}}").join(date);
+  // One pass, so a placeholder that is part of the name itself is left alone.
+  // A function, not a replacement string: a name such as "A $& B" would
+  // otherwise be read as a replacement pattern.
+  const values: Record<string, string> = { name, title: name, date };
+  const filled = templateText.replace(/\{\{(name|title|date)\}\}/g, (_match, key: string) => values[key]);
   return setFrontmatterName(filled, name);
 }
 

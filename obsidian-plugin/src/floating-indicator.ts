@@ -336,8 +336,12 @@ export class FloatingIndicator {
       this._edgeSnap(remote);
     });
 
-    // Clean up reference if window is closed externally
+    // Clean up reference if window is closed externally. A late event from
+    // an earlier window must not clear the reference to a newer one, which
+    // would then never be closed or updated.
+    const openedWin = this.floatWin;
     this.floatWin.on("closed", () => {
+      if (this.floatWin !== openedWin) return;
       this.floatWin = null;
       this.isVisible = false;
       this.isLoaded = false;

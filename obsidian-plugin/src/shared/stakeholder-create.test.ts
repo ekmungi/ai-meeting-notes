@@ -151,3 +151,21 @@ describe("buildStakeholderContent", () => {
       .toBe('---\nname: "Jan \\"JS\\" \\\\ Smit"\n---\n');
   });
 });
+
+describe("link-safe names and single-pass placeholders", () => {
+  // The meeting note links a participant as [[name]]; "#", "^" and brackets
+  // would turn that into a link to a heading, a block or nothing.
+  it("drops characters that would break the link to the new note", () => {
+    expect(stakeholderFileName("Jan #2 [ext] ^a")).toBe("Jan 2 ext a");
+  });
+
+  it("drops leading dots, which would create a hidden file", () => {
+    expect(stakeholderFileName(".hidden")).toBe("hidden");
+    expect(stakeholderFileName("..")).toBe("");
+  });
+
+  it("does not rewrite a placeholder that is part of the name", () => {
+    expect(buildStakeholderContent("# {{name}} on {{date}}", "Q4 {{date}} review", "2026-01-02"))
+      .toBe("# Q4 {{date}} review on 2026-01-02");
+  });
+});
