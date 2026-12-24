@@ -233,6 +233,7 @@ export default class AIMeetingNotesPlugin extends Plugin {
     return new RecordingSession(
       {
         micDeviceId: this.settings.micDeviceId,
+        micDeviceLabel: this.settings.micDeviceLabel,
         captureSystemAudio: this.settings.captureSystemAudio,
         recordWav: this.settings.recordWav,
         silenceThresholdSeconds: this.settings.silenceTimerSeconds,

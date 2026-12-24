@@ -40,6 +40,8 @@ export interface SessionDeps {
 
 export interface SessionOptions {
   micDeviceId: string;
+  /** Name of the saved microphone, used only in the fallback warning. */
+  micDeviceLabel?: string;
   /**
    * Seconds a pause may last before the streaming session is disconnected.
    * Streaming bills on session (connected) duration rather than audio sent, so
@@ -97,7 +99,7 @@ export class RecordingSession {
    */
   async start(): Promise<void> {
     try {
-      const mic = await this.deps.acquireMic(this.opts.micDeviceId);
+      const mic = await this.acquireMicOrDefault();
       const loopback = this.opts.captureSystemAudio
         ? await this.deps.acquireLoopback()
         : null;
@@ -131,6 +133,33 @@ export class RecordingSession {
       await this.cleanup();
       this.state = "idle";
       throw err instanceof Error ? err : new Error(String(err));
+    }
+  }
+
+  /**
+   * Open the saved microphone, or the system default when the saved one
+   * cannot be opened (typically a Bluetooth headset that is not connected).
+   * The saved choice is left as it is, so the headset is used again once it
+   * is back. Throws the saved microphone's error when the default fails too.
+   * @returns The microphone stream to record from.
+   */
+  private async acquireMicOrDefault(): Promise<MediaStream> {
+    const savedId = this.opts.micDeviceId;
+    try {
+      return await this.deps.acquireMic(savedId);
+    } catch (err) {
+      if (savedId === "default") throw err;
+      let fallback: MediaStream;
+      try {
+        fallback = await this.deps.acquireMic("default");
+      } catch {
+        // The first error names the device the user chose, so it is the
+        // more useful one to report.
+        throw err;
+      }
+      const name = this.opts.micDeviceLabel ? `"${this.opts.micDeviceLabel}"` : "The saved microphone";
+      this.opts.onWarning(`${name} is not available - recording with the system default microphone.`);
+      return fallback;
     }
   }
 

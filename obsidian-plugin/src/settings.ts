@@ -12,7 +12,7 @@ import { ParticipantsModal } from "./participants-modal";
 import { TemplatePickerModal } from "./template-picker-modal";
 import { SPEECH_MODELS } from "./shared/types";
 import type { SpeechModel } from "./shared/types";
-import { listInputDevices } from "./audio/devices";
+import { listInputDevices, micOptions } from "./audio/devices";
 
 export class MeetingNotesSettingTab extends PluginSettingTab {
   plugin: AIMeetingNotesPlugin;
@@ -121,19 +121,24 @@ export class MeetingNotesSettingTab extends PluginSettingTab {
       .setName("Microphone")
       .setDesc("Input device used for recording. Default follows the system setting.");
     micSetting.addDropdown((dd) => {
-      dd.addOption("default", "System default");
+      const saved = { id: this.plugin.settings.micDeviceId, label: this.plugin.settings.micDeviceLabel };
+      // Fill the list at once with what is known without the device list, so
+      // a saved microphone is shown even before, or without, enumeration.
+      for (const o of micOptions([], saved)) dd.addOption(o.value, o.label);
+      dd.setValue(saved.id);
       void listInputDevices()
         .then((devices) => {
-          for (const d of devices.filter((dev) => dev.deviceId !== "default")) {
-            dd.addOption(d.deviceId, d.label || d.deviceId.slice(0, 8));
-          }
+          dd.selectEl.empty();
+          for (const o of micOptions(devices, saved)) dd.addOption(o.value, o.label);
           dd.setValue(this.plugin.settings.micDeviceId);
         })
         .catch((err) => console.error("Device enumeration failed:", err));
-      dd.setValue(this.plugin.settings.micDeviceId);
       dd.onChange(async (value) => {
         const devices = await listInputDevices().catch(() => []);
-        const label = devices.find((d) => d.deviceId === value)?.label ?? "";
+        const found = devices.find((d) => d.deviceId === value);
+        // Re-selecting the saved device while it is not connected must keep
+        // its name, which is what the "not connected" entry is built from.
+        const label = found?.label ?? (value === saved.id ? saved.label : "");
         this.plugin.settings = { ...this.plugin.settings, micDeviceId: value, micDeviceLabel: label };
         await this.plugin.saveSettings();
       });
