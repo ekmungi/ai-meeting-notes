@@ -2,30 +2,54 @@
  * Multi-select modal over `.md` files in the configured stakeholders folder.
  * Features a search input (select-all on focus) and Obsidian toggle switches
  * per-row. OK button confirms the selection; Skip/Esc returns an empty list.
+ * When given a create function, a name with no note can be added in place.
  */
 
-import { App, Modal, TFile, TFolder, ToggleComponent, normalizePath } from "obsidian";
+import { App, Modal, Notice, ToggleComponent } from "obsidian";
 import { blockBackdropDismiss } from "./modal-guard";
+import { shouldOfferAdd, stakeholderFileName } from "./shared/stakeholder-create";
+import { listMarkdownBasenames } from "./vault-files";
+
+/**
+ * Creates the note for a new stakeholder and resolves with the base name to
+ * switch on, which is an existing note's name when one was already there.
+ */
+export type CreateStakeholder = (name: string) => Promise<string>;
 
 export class ParticipantsModal extends Modal {
   private readonly folderPath: string;
   private readonly onChoose: (selected: string[]) => void;
+  private readonly createStakeholder: CreateStakeholder | null;
   private readonly selected = new Set<string>();
   private resolved = false;
-  private allFiles: TFile[] = [];
+  private allNames: string[] = [];
   private listEl: HTMLElement | null = null;
+  private searchEl: HTMLInputElement | null = null;
+  /** Text of the search box exactly as typed; trimmed and lowered where used. */
   private searchQuery = "";
+  /** True while a note is being created, so a second Enter cannot start another. */
+  private adding = false;
 
   /**
-   * @param app         Obsidian app reference.
-   * @param folderPath  Vault path to the contacts/stakeholders folder.
-   * @param onChoose    Callback with selected basenames.
-   * @param preSelected Optional basenames to pre-check on open.
+   * @param app               Obsidian app reference.
+   * @param folderPath        Vault path to the contacts/stakeholders folder.
+   * @param onChoose          Callback with selected basenames.
+   * @param preSelected       Optional basenames to pre-check on open.
+   * @param createStakeholder Optional. When given, the picker offers to add a
+   *                          typed name that has no note; without it the
+   *                          picker only selects.
    */
-  constructor(app: App, folderPath: string, onChoose: (selected: string[]) => void, preSelected?: string[]) {
+  constructor(
+    app: App,
+    folderPath: string,
+    onChoose: (selected: string[]) => void,
+    preSelected?: string[],
+    createStakeholder?: CreateStakeholder,
+  ) {
     super(app);
     this.folderPath = folderPath;
     this.onChoose = onChoose;
+    this.createStakeholder = createStakeholder ?? null;
     if (preSelected) {
       for (const name of preSelected) this.selected.add(name);
     }
@@ -36,14 +60,17 @@ export class ParticipantsModal extends Modal {
     this._buildContent();
   }
 
+  /** Build the heading, search box, list and buttons. */
   private _buildContent(): void {
     const { contentEl } = this;
     contentEl.empty();
     contentEl.createEl("h3", { text: "Select participants" });
 
-    this.allFiles = this._listStakeholderFiles();
+    this.allNames = listMarkdownBasenames(this.app, this.folderPath);
 
-    if (this.allFiles.length === 0) {
+    // With nothing to pick and no way to add, the search box would be a dead
+    // end. With a create function it stays, so the first stakeholder can be added.
+    if (this.allNames.length === 0 && !this.createStakeholder) {
       contentEl.createEl("p", {
         text: `No markdown files found in "${this.folderPath}". Check the stakeholders folder setting.`,
       });
@@ -58,9 +85,19 @@ export class ParticipantsModal extends Modal {
     searchInput.style.margin = "0.5em 0";
     searchInput.addEventListener("focus", () => searchInput.select());
     searchInput.addEventListener("input", () => {
-      this.searchQuery = searchInput.value.toLowerCase();
+      this.searchQuery = searchInput.value;
       this._renderList();
     });
+    searchInput.addEventListener("keydown", (evt) => {
+      // isComposing: Enter that confirms an input-method candidate is not a submit.
+      if (evt.key !== "Enter" || evt.isComposing) return;
+      // Only when the add row is the single row; otherwise Enter would add a
+      // person while the user may have meant one of the matches above it.
+      if (!this._offersAdd() || this._visibleNames().length > 0) return;
+      evt.preventDefault();
+      void this._addStakeholder();
+    });
+    this.searchEl = searchInput;
     setTimeout(() => {
       searchInput.focus();
       searchInput.select();
@@ -87,25 +124,49 @@ export class ParticipantsModal extends Modal {
     }
   }
 
-  /** Render the filtered list of toggle rows into this.listEl. */
+  /**
+   * Stakeholders that match the search text.
+   * @returns Every name when the search box is empty; otherwise the names
+   *          that contain the typed text, ignoring capitals.
+   */
+  private _visibleNames(): string[] {
+    const typed = this.searchQuery.trim().toLowerCase();
+    if (!typed) return this.allNames;
+    // The cleaned-up form is matched too: a person added as "Jan-Smit" from
+    // the text "Jan/Smit" must stay visible under the text that created them.
+    const fileName = stakeholderFileName(this.searchQuery).toLowerCase();
+    return this.allNames.filter((name) => {
+      const lower = name.toLowerCase();
+      return lower.includes(typed) || (fileName !== "" && lower.includes(fileName));
+    });
+  }
+
+  /**
+   * Whether the list ends with the row that adds the typed name.
+   * @returns True when adding is enabled and no stakeholder has that name.
+   */
+  private _offersAdd(): boolean {
+    return this.createStakeholder !== null && shouldOfferAdd(this.searchQuery, this.allNames);
+  }
+
+  /** Render the filtered list of toggle rows, then the add row, into this.listEl. */
   private _renderList(): void {
     if (!this.listEl) return;
     this.listEl.empty();
 
-    const q = this.searchQuery;
-    const filtered = q
-      ? this.allFiles.filter((f) => f.basename.toLowerCase().includes(q))
-      : this.allFiles;
+    const names = this._visibleNames();
+    const offersAdd = this._offersAdd();
 
-    if (filtered.length === 0) {
+    if (names.length === 0 && !offersAdd) {
+      const canAddFirst = this.allNames.length === 0 && this.createStakeholder !== null;
       this.listEl.createEl("div", {
-        text: "No matches.",
+        text: canAddFirst ? "No stakeholders yet. Type a name to add the first one." : "No matches.",
         cls: "mn-participants-empty",
       }).style.padding = "0.5em";
       return;
     }
 
-    for (const file of filtered) {
+    for (const name of names) {
       const row = this.listEl.createDiv({ cls: "mn-participant-row" });
       row.style.display = "flex";
       row.style.alignItems = "center";
@@ -113,16 +174,76 @@ export class ParticipantsModal extends Modal {
       row.style.padding = "0.35em 0.6em";
       row.style.gap = "0.75em";
 
-      const nameEl = row.createSpan({ text: file.basename });
+      const nameEl = row.createSpan({ text: name });
       nameEl.style.flex = "1";
 
       const toggleHost = row.createDiv();
       const toggle = new ToggleComponent(toggleHost);
-      toggle.setValue(this.selected.has(file.basename));
+      toggle.setValue(this.selected.has(name));
       toggle.onChange((value) => {
-        if (value) this.selected.add(file.basename);
-        else this.selected.delete(file.basename);
+        if (value) this.selected.add(name);
+        else this.selected.delete(name);
       });
+    }
+
+    if (offersAdd) this._renderAddRow(this.listEl, stakeholderFileName(this.searchQuery));
+  }
+
+  /**
+   * Render the last row, which creates a note for the typed name.
+   * @param parent The list element.
+   * @param name   The name the note will get, shown so the user sees it first.
+   */
+  private _renderAddRow(parent: HTMLElement, name: string): void {
+    const row = parent.createDiv({
+      cls: "mn-participant-add-row",
+      text: `+ Add "${name}" as a new stakeholder`,
+    });
+    row.style.padding = "0.35em 0.6em";
+    row.style.cursor = "pointer";
+    row.style.color = "var(--text-accent)";
+    // A div is not reachable by keyboard on its own; these make it a button
+    // for Tab and for screen readers.
+    row.setAttribute("role", "button");
+    row.tabIndex = 0;
+    row.addEventListener("click", () => void this._addStakeholder());
+    row.addEventListener("keydown", (evt) => {
+      if (evt.key !== "Enter" && evt.key !== " ") return;
+      evt.preventDefault();
+      void this._addStakeholder();
+    });
+  }
+
+  /**
+   * Create the note for the typed name, reload the list and switch the new
+   * person on. The search text is kept. A failure is shown as a notice and
+   * the picker stays open; this never rejects, because it runs from event
+   * handlers that cannot catch.
+   */
+  private async _addStakeholder(): Promise<void> {
+    const create = this.createStakeholder;
+    const name = stakeholderFileName(this.searchQuery);
+    if (!create || !name || this.adding) return;
+    this.adding = true;
+    try {
+      const created = await create(name);
+      // Closed while the note was being written: nothing is left to update.
+      if (this.resolved) return;
+      this.selected.add(created);
+      const listed = listMarkdownBasenames(this.app, this.folderPath);
+      // If the vault has not listed the new note yet, show it anyway so the
+      // person the user just added is never missing from the list.
+      this.allNames = listed.includes(created)
+        ? listed
+        : [...listed, created].sort((a, b) => a.localeCompare(b));
+      this._renderList();
+      // The click took focus to the row, which the re-render removed.
+      this.searchEl?.focus();
+    } catch (err) {
+      const why = err instanceof Error ? err.message : String(err);
+      new Notice(`Meeting Notes: could not add stakeholder "${name}" - ${why}`, 8000);
+    } finally {
+      this.adding = false;
     }
   }
 
@@ -155,22 +276,5 @@ export class ParticipantsModal extends Modal {
     const cb = this.onChoose;
     this.close();
     setTimeout(() => cb(result), 0);
-  }
-
-  /** Recursively collect `.md` files under the stakeholders folder. */
-  private _listStakeholderFiles(): TFile[] {
-    const normalized = normalizePath(this.folderPath);
-    const folder = this.app.vault.getAbstractFileByPath(normalized);
-    if (!(folder instanceof TFolder)) return [];
-    const out: TFile[] = [];
-    const walk = (node: TFolder): void => {
-      for (const child of node.children) {
-        if (child instanceof TFolder) walk(child);
-        else if (child instanceof TFile && child.extension === "md") out.push(child);
-      }
-    };
-    walk(folder);
-    out.sort((a, b) => a.basename.localeCompare(b.basename));
-    return out;
   }
 }
