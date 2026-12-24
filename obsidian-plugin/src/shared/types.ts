@@ -49,6 +49,8 @@ export interface MeetingNotesSettings {
   enableDiarization: boolean;
   floatingIndicatorPosition: "top-right" | "center-right" | "bottom-left";
   stakeholdersFolder: string;
+  /** Vault path of the note copied into a stakeholder note added from the picker; "" = empty note. */
+  stakeholderTemplatePath: string;
   meetingTypeTemplates: Record<string, string>;
   meetingPresets: MeetingPreset[];
   /** Device ID of the microphone input; "default" = system default. */
@@ -78,6 +80,7 @@ export const DEFAULT_SETTINGS: MeetingNotesSettings = {
   enableDiarization: true,
   floatingIndicatorPosition: "top-right",
   stakeholdersFolder: "",
+  stakeholderTemplatePath: "",
   meetingTypeTemplates: {},
   meetingPresets: [],
   micDeviceId: "default",

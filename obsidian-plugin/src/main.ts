@@ -40,6 +40,7 @@ import { chooseDevice, listInputDevices, watchDevices } from "./audio/devices";
 import { migrateSettings } from "./settings-migration";
 import { buildKeyTerms } from "./shared/keyterms";
 import { listMarkdownBasenames } from "./vault-files";
+import { createStakeholderNote } from "./stakeholder-notes";
 
 /** Ribbon icon states. */
 type PluginState = "idle" | "starting" | "recording" | "paused" | "stopping";
@@ -495,20 +496,34 @@ export default class AIMeetingNotesPlugin extends Plugin {
 
   /**
    * Open the participants multi-select modal if a stakeholders folder is
-   * configured; otherwise call `done([])` immediately.
+   * configured; otherwise call `done([])` immediately. A folder that is set
+   * but does not exist yet still opens the modal, because adding the first
+   * stakeholder there is what creates it.
    */
   private _showParticipantsModal(done: (participants: string[]) => void): void {
     const folderPath = this.settings.stakeholdersFolder;
-    if (!folderPath) {
+    if (!folderPath.trim()) {
       done([]);
       return;
     }
-    const folder = this.app.vault.getAbstractFileByPath(normalizePath(folderPath));
-    if (!(folder instanceof TFolder)) {
-      done([]);
-      return;
-    }
-    new ParticipantsModal(this.app, folderPath, done).open();
+    new ParticipantsModal(this.app, folderPath, done, undefined, (name) => this.createStakeholder(name)).open();
+  }
+
+  /**
+   * Create the note for a stakeholder added from the participants picker,
+   * in the stakeholders folder and from the stakeholder template in settings.
+   * Public so the presets editor in the settings tab adds people the same way.
+   *
+   * @param name Base name for the note, already made safe as a file name.
+   * @returns The base name to select: the new note's, or an existing note's.
+   */
+  createStakeholder(name: string): Promise<string> {
+    return createStakeholderNote(
+      this.app,
+      this.settings.stakeholdersFolder,
+      this.settings.stakeholderTemplatePath,
+      name,
+    );
   }
 
   /** Open the description modal; calls done("") on skip/close. */

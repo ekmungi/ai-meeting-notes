@@ -7,7 +7,7 @@ import { App, Notice, PluginSettingTab, Setting, TFile, TFolder } from "obsidian
 import type AIMeetingNotesPlugin from "./main";
 import { isEncryptionAvailable } from "./crypto";
 import { setDeviceApiKey } from "./device-secret";
-import { FolderSuggest } from "./suggest-utils";
+import { FileSuggest, FolderSuggest } from "./suggest-utils";
 import { ParticipantsModal } from "./participants-modal";
 import { TemplatePickerModal } from "./template-picker-modal";
 import { SPEECH_MODELS } from "./shared/types";
@@ -319,7 +319,26 @@ export class MeetingNotesSettingTab extends PluginSettingTab {
       });
 
     new Setting(containerEl)
-      .setName("Templates folder")
+      .setName("Stakeholder template")
+      .setDesc("Note copied into a new stakeholder's note when you add a stakeholder from the participants picker. Supports {{name}}, {{title}} and {{date}}; a name frontmatter field is filled in. Leave empty to create an empty note.")
+      .addText((text) => {
+        text
+          .setPlaceholder("Templates/Stakeholder.md")
+          .setValue(this.plugin.settings.stakeholderTemplatePath)
+          .onChange(async (value) => {
+            this.plugin.settings = { ...this.plugin.settings, stakeholderTemplatePath: value };
+            await this.plugin.saveSettings();
+          });
+        // A template is one note, so this suggests files where the folder
+        // settings around it suggest folders.
+        new FileSuggest(this.app, text.inputEl, async (path) => {
+          this.plugin.settings = { ...this.plugin.settings, stakeholderTemplatePath: path };
+          await this.plugin.saveSettings();
+        });
+      });
+
+    new Setting(containerEl)
+      .setName("Meeting templates folder")
       .setDesc("Vault folder containing meeting templates. Templates support {{meeting_type}}, {{date}}, {{transcript_embed}}, {{participants}} variables.")
       .addText((text) => {
         text
@@ -656,6 +675,9 @@ export class MeetingNotesSettingTab extends PluginSettingTab {
                   this._renderPresetsList(container);
                 },
                 preset.participants,
+                // Same add row as at the start of a recording, so a preset
+                // can include someone who has no note yet.
+                (name) => this.plugin.createStakeholder(name),
               ).open();
             });
           });

@@ -56,4 +56,15 @@ describe("migrateSettings", () => {
     const m = migrateSettings({ speechModel: "universal-streaming-english", enableDiarization: false });
     expect(m.enableDiarization).toBe(false);
   });
+
+  it("gives a settings file saved before the stakeholder template existed an empty path", () => {
+    const m = migrateSettings({ speechModel: "universal-streaming-english", stakeholdersFolder: "People" });
+    expect(m.stakeholderTemplatePath).toBe("");
+    expect(m.stakeholdersFolder).toBe("People");
+  });
+
+  it("keeps a saved stakeholder template path", () => {
+    const m = migrateSettings({ stakeholderTemplatePath: "Templates/Person.md" });
+    expect(m.stakeholderTemplatePath).toBe("Templates/Person.md");
+  });
 });
