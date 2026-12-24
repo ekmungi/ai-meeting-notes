@@ -7,12 +7,12 @@ import { App, Notice, PluginSettingTab, Setting, TFile, TFolder } from "obsidian
 import type AIMeetingNotesPlugin from "./main";
 import { isEncryptionAvailable } from "./crypto";
 import { setDeviceApiKey } from "./device-secret";
-import { FolderSuggest } from "./suggest-utils";
+import { FileSuggest, FolderSuggest } from "./suggest-utils";
 import { ParticipantsModal } from "./participants-modal";
 import { TemplatePickerModal } from "./template-picker-modal";
 import { SPEECH_MODELS } from "./shared/types";
 import type { SpeechModel } from "./shared/types";
-import { listInputDevices } from "./audio/devices";
+import { listInputDevices, micOptions } from "./audio/devices";
 
 export class MeetingNotesSettingTab extends PluginSettingTab {
   plugin: AIMeetingNotesPlugin;
@@ -121,19 +121,26 @@ export class MeetingNotesSettingTab extends PluginSettingTab {
       .setName("Microphone")
       .setDesc("Input device used for recording. Default follows the system setting.");
     micSetting.addDropdown((dd) => {
+      const saved = { id: this.plugin.settings.micDeviceId, label: this.plugin.settings.micDeviceLabel };
+      // Fill the list at once with what is known without the device list, so
+      // a saved microphone is shown even before, or without, enumeration. Its
+      // plain name is used here: only the device list can say it is missing.
       dd.addOption("default", "System default");
+      if (saved.id !== "default") dd.addOption(saved.id, saved.label || "Saved microphone");
+      dd.setValue(saved.id);
       void listInputDevices()
         .then((devices) => {
-          for (const d of devices.filter((dev) => dev.deviceId !== "default")) {
-            dd.addOption(d.deviceId, d.label || d.deviceId.slice(0, 8));
-          }
+          dd.selectEl.empty();
+          for (const o of micOptions(devices, saved)) dd.addOption(o.value, o.label);
           dd.setValue(this.plugin.settings.micDeviceId);
         })
         .catch((err) => console.error("Device enumeration failed:", err));
-      dd.setValue(this.plugin.settings.micDeviceId);
       dd.onChange(async (value) => {
         const devices = await listInputDevices().catch(() => []);
-        const label = devices.find((d) => d.deviceId === value)?.label ?? "";
+        const found = devices.find((d) => d.deviceId === value);
+        // Re-selecting the saved device while it is not connected must keep
+        // its name, which is what the "not connected" entry is built from.
+        const label = found?.label ?? (value === saved.id ? saved.label : "");
         this.plugin.settings = { ...this.plugin.settings, micDeviceId: value, micDeviceLabel: label };
         await this.plugin.saveSettings();
       });
@@ -314,7 +321,26 @@ export class MeetingNotesSettingTab extends PluginSettingTab {
       });
 
     new Setting(containerEl)
-      .setName("Templates folder")
+      .setName("Stakeholder template")
+      .setDesc("Note copied into a new stakeholder's note when you add a stakeholder from the participants picker. Supports {{name}}, {{title}} and {{date}}; a name frontmatter field is filled in. Leave empty to create an empty note.")
+      .addText((text) => {
+        text
+          .setPlaceholder("Templates/Stakeholder.md")
+          .setValue(this.plugin.settings.stakeholderTemplatePath)
+          .onChange(async (value) => {
+            this.plugin.settings = { ...this.plugin.settings, stakeholderTemplatePath: value };
+            await this.plugin.saveSettings();
+          });
+        // A template is one note, so this suggests files where the folder
+        // settings around it suggest folders.
+        new FileSuggest(this.app, text.inputEl, async (path) => {
+          this.plugin.settings = { ...this.plugin.settings, stakeholderTemplatePath: path };
+          await this.plugin.saveSettings();
+        });
+      });
+
+    new Setting(containerEl)
+      .setName("Meeting templates folder")
       .setDesc("Vault folder containing meeting templates. Templates support {{meeting_type}}, {{date}}, {{transcript_embed}}, {{participants}} variables.")
       .addText((text) => {
         text
@@ -630,12 +656,15 @@ export class MeetingNotesSettingTab extends PluginSettingTab {
           });
         }
 
-        const stakeholderFolder = this.plugin.settings.stakeholdersFolder;
         new Setting(bodyEl)
           .setName("Participants")
           .setDesc(preset.participants.length > 0 ? `${preset.participants.length} selected` : "None selected")
           .addButton((btn) => {
             btn.setButtonText("Select...").onClick(() => {
+              // Read at click time: the folder may have been changed above
+              // since this list was drawn, and a new person is created in
+              // the current folder.
+              const stakeholderFolder = this.plugin.settings.stakeholdersFolder;
               if (!stakeholderFolder) {
                 new Notice("Configure a contacts folder in Meeting Types first.");
                 return;
@@ -651,6 +680,9 @@ export class MeetingNotesSettingTab extends PluginSettingTab {
                   this._renderPresetsList(container);
                 },
                 preset.participants,
+                // Same add row as at the start of a recording, so a preset
+                // can include someone who has no note yet.
+                (name) => this.plugin.createStakeholder(name),
               ).open();
             });
           });

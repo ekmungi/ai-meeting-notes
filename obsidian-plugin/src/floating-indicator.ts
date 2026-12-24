@@ -8,25 +8,42 @@
  */
 
 import type { App } from "obsidian";
+import {
+  PAUSE_BUTTON,
+  indicatorActionTitle,
+  indicatorWindowPosition,
+  parseIndicatorAction,
+  toggleButtonFor,
+} from "./shared/indicator-actions";
+import type { IndicatorPosition, ToggleButton } from "./shared/indicator-actions";
 
 /** Position options for the floating indicator. */
-export type IndicatorPosition = "top-right" | "center-right" | "bottom-left";
+export type { IndicatorPosition };
 
 /** Callbacks for floating indicator actions. */
 interface IndicatorCallbacks {
   onStop: () => void;
   onNavigate: () => void;
+  onPause: () => void;
+  onResume: () => void;
 }
 
 /** Margin from screen edges in pixels. */
 const EDGE_MARGIN = 4;
 /** Window width — just enough for a single column of buttons. */
 const WIN_WIDTH = 58;
-/** Window height — two 50px buttons + gap + padding. */
-const WIN_HEIGHT = 116;
+/** Window height — three 50px buttons + two 6px gaps + 8px padding, plus 2px of slack. */
+const WIN_HEIGHT = 172;
 
-/** Inline HTML loaded into the raw BrowserWindow (no node/electron deps). */
-function buildFloatHtml(): string {
+/**
+ * Inline HTML loaded into the raw BrowserWindow (no node/electron deps).
+ *
+ * @param toggle What the pause/resume button offers when the window opens.
+ *   Both of its fields come from fixed constants, never from user data, so
+ *   they are safe to write into the markup.
+ * @returns The complete HTML document for the panel.
+ */
+export function buildFloatHtml(toggle: ToggleButton): string {
   return `<!DOCTYPE html>
 <html><head><meta charset="UTF-8"><title>float</title>
 <style>
@@ -58,9 +75,24 @@ function buildFloatHtml(): string {
   .nav:hover { background: rgba(255,255,255,0.15); }
   .nav svg { stroke: #c0c0c0; fill: none; }
   .nav:hover svg { stroke: white; }
+  .toggle { background: rgba(255,255,255,0.08); }
+  .toggle:hover { background: rgba(255,255,255,0.15); }
+  .toggle svg { fill: #c0c0c0; }
+  .toggle:hover svg { fill: white; }
+  /* Amber while paused, so a recording left paused is noticed. */
+  .toggle[data-action="resume"] { background: #d97706; }
+  .toggle[data-action="resume"]:hover { background: #b45309; }
+  .toggle[data-action="resume"] svg { fill: white; }
+  /* Both icons are in the page; the button's state picks the one to show. */
+  .toggle[data-action="pause"] .icon-resume,
+  .toggle[data-action="resume"] .icon-pause { display: none; }
 </style>
 </head><body>
 <div class="panel">
+  <button class="btn toggle" id="toggle" data-action="${toggle.action}" title="${toggle.title}">
+    <svg class="icon-pause" viewBox="2 2 14 14"><rect x="4.5" y="4" width="3" height="10" rx="1"/><rect x="10.5" y="4" width="3" height="10" rx="1"/></svg>
+    <svg class="icon-resume" viewBox="2 2 14 14"><path d="M6 4.2v9.6a.6.6 0 0 0 .92.5l7.3-4.8a.6.6 0 0 0 0-1l-7.3-4.8A.6.6 0 0 0 6 4.2z"/></svg>
+  </button>
   <button class="btn stop" id="stop" title="Stop recording">
     <svg viewBox="2 2 14 14"><rect x="4" y="4" width="10" height="10" rx="2"/></svg>
   </button>
@@ -69,6 +101,59 @@ function buildFloatHtml(): string {
   </button>
 </div>
 </body></html>`;
+}
+
+/**
+ * Script that wires the panel's buttons to title changes, the only channel the
+ * panel has back to the plugin.
+ *
+ * @returns JavaScript source to run once in the panel's page.
+ */
+export function buildClickScript(): string {
+  const toggleTitles = JSON.stringify({
+    pause: indicatorActionTitle("pause"),
+    resume: indicatorActionTitle("resume"),
+  });
+  return `
+    (() => {
+      document.getElementById("stop").addEventListener("click", () => {
+        document.title = ${JSON.stringify(indicatorActionTitle("stop"))};
+      });
+      document.getElementById("nav").addEventListener("click", () => {
+        document.title = ${JSON.stringify(indicatorActionTitle("nav"))};
+      });
+      // The window reports a title only when it changes, and this button can
+      // ask for the same action twice in a row, so each click gets a counter.
+      const toggleTitles = ${toggleTitles};
+      const toggle = document.getElementById("toggle");
+      let clicks = 0;
+      toggle.addEventListener("click", () => {
+        const title = toggleTitles[toggle.dataset.action];
+        if (!title) return;
+        clicks += 1;
+        document.title = title + ":" + clicks;
+      });
+    })();
+  `;
+}
+
+/**
+ * Script that switches the pause/resume button to a new state.
+ *
+ * @param toggle What the button should offer now. Its fields are fixed
+ *   constants; they are still JSON-encoded so the script cannot be broken by
+ *   a quote in a future tooltip.
+ * @returns JavaScript source to run in the panel's page.
+ */
+export function buildToggleScript(toggle: ToggleButton): string {
+  return `
+    (() => {
+      const toggle = document.getElementById("toggle");
+      if (!toggle) return;
+      toggle.dataset.action = ${JSON.stringify(toggle.action)};
+      toggle.title = ${JSON.stringify(toggle.title)};
+    })();
+  `;
 }
 
 /**
@@ -85,10 +170,28 @@ export class FloatingIndicator {
   private boundOnFocus: (() => void) | null = null;
   private isVisible = false;
   private isActive = false;
+  /** What the pause/resume button offers; kept so a new window opens in the right state. */
+  private toggle: ToggleButton = PAUSE_BUTTON;
+  /** True once the window's page has loaded and can run scripts. */
+  private isLoaded = false;
 
   constructor(app: App, callbacks: IndicatorCallbacks) {
     this.app = app;
     this.callbacks = callbacks;
+  }
+
+  /**
+   * Tell the panel the plugin's recording state, so its pause/resume button
+   * follows a pause or resume made anywhere (command, status bar, the panel).
+   *
+   * @param state The plugin state. States other than recording and paused
+   *   are ignored, because the panel is hidden in them.
+   */
+  setRecordingState(state: string): void {
+    const toggle = toggleButtonFor(state);
+    if (!toggle) return;
+    this.toggle = toggle;
+    this._applyToggle();
   }
 
   /** Begin monitoring main window focus. Call when recording starts. */
@@ -192,7 +295,7 @@ export class FloatingIndicator {
 
     // Load inline HTML
     this.floatWin.loadURL(
-      "data:text/html;charset=utf-8," + encodeURIComponent(buildFloatHtml()),
+      "data:text/html;charset=utf-8," + encodeURIComponent(buildFloatHtml(this.toggle)),
     );
 
     // Once content is rendered, wire button clicks and show
@@ -200,26 +303,31 @@ export class FloatingIndicator {
       if (!this.floatWin || !this.isVisible) return;
 
       // Inject click handlers that signal back via title change
-      this.floatWin.webContents.executeJavaScript(`
-        document.getElementById("stop").addEventListener("click", () => {
-          document.title = "action:stop";
-        });
-        document.getElementById("nav").addEventListener("click", () => {
-          document.title = "action:nav";
-        });
-      `);
+      this.floatWin.webContents.executeJavaScript(buildClickScript());
+
+      // The state may have changed while the page was loading, after the
+      // markup was built.
+      this.isLoaded = true;
+      this._applyToggle();
 
       this.floatWin.showInactive();
     });
 
     // Listen for title changes as button-click signals
     this.floatWin.on("page-title-updated", (_e: any, title: string) => {
-      if (title === "action:stop") {
+      const action = parseIndicatorAction(title);
+      if (action === "stop") {
         this.callbacks.onStop();
         this.deactivate();
-      } else if (title === "action:nav") {
+      } else if (action === "nav") {
         this.callbacks.onNavigate();
         this.hide();
+      } else if (action === "pause") {
+        // The button is not switched here: the plugin reports the new state
+        // through setRecordingState once the pause has actually happened.
+        this.callbacks.onPause();
+      } else if (action === "resume") {
+        this.callbacks.onResume();
       }
     });
 
@@ -228,11 +336,29 @@ export class FloatingIndicator {
       this._edgeSnap(remote);
     });
 
-    // Clean up reference if window is closed externally
+    // Clean up reference if window is closed externally. A late event from
+    // an earlier window must not clear the reference to a newer one, which
+    // would then never be closed or updated.
+    const openedWin = this.floatWin;
     this.floatWin.on("closed", () => {
+      if (this.floatWin !== openedWin) return;
       this.floatWin = null;
       this.isVisible = false;
+      this.isLoaded = false;
     });
+  }
+
+  /** Switch the open window's pause/resume button to the stored state. */
+  private _applyToggle(): void {
+    if (!this.floatWin || !this.isLoaded) return;
+    try {
+      const done = this.floatWin.webContents.executeJavaScript(buildToggleScript(this.toggle));
+      // The window can close while the script is on its way. Nothing is lost:
+      // the next window is built from the stored state.
+      Promise.resolve(done).catch(() => undefined);
+    } catch {
+      // Window already destroyed; same reasoning as above.
+    }
   }
 
   /** Snap window to nearest horizontal screen edge after drag. */
@@ -273,22 +399,12 @@ export class FloatingIndicator {
       // Fall through to defaults
     }
 
-    const positions: Record<IndicatorPosition, { x: number; y: number }> = {
-      "top-right": {
-        x: originX + screenWidth - WIN_WIDTH - EDGE_MARGIN,
-        y: originY + EDGE_MARGIN,
-      },
-      "center-right": {
-        x: originX + screenWidth - WIN_WIDTH - EDGE_MARGIN,
-        y: originY + Math.floor((screenHeight - WIN_HEIGHT) / 2),
-      },
-      "bottom-left": {
-        x: originX + EDGE_MARGIN,
-        y: originY + screenHeight - WIN_HEIGHT - EDGE_MARGIN,
-      },
-    };
-
-    return positions[this.position] ?? positions["center-right"];
+    return indicatorWindowPosition(
+      this.position,
+      { x: originX, y: originY, width: screenWidth, height: screenHeight },
+      { width: WIN_WIDTH, height: WIN_HEIGHT },
+      EDGE_MARGIN,
+    );
   }
 
   /** Close and destroy the float window. */
@@ -301,5 +417,6 @@ export class FloatingIndicator {
       }
       this.floatWin = null;
     }
+    this.isLoaded = false;
   }
 }
